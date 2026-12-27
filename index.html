@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reggae Metronome — Swing + Tempo</title>
+<style>
+  :root {
+    --bg: #111;
+    --fg: #eee;
+    --accent: #f5a623;
+    --panel: #1c1c1c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .metronome {
+    width: min(92vw, 440px);
+    background: var(--panel);
+    border-radius: 18px;
+    padding: 28px 26px 24px;
+    box-shadow: 0 20px 50px rgba(0,0,0,.6);
+    text-align: center;
+  }
+  h1 {
+    font-size: 1.05rem;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    margin: 0 0 4px;
+    color: #aaa;
+    font-weight: 600;
+  }
+  .subtitle {
+    font-size: .8rem;
+    color: #777;
+    margin-bottom: 20px;
+  }
+
+  .bpm-wrap {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    margin-bottom: 2px;
+  }
+  .bpm-input {
+    width: 3.2ch;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--accent);
+    font-size: 3.2rem;
+    font-weight: 700;
+    line-height: 1;
+    font-family: inherit;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    padding: 0;
+    outline: none;
+    transition: border-color .15s;
+    -moz-appearance: textfield;
+  }
+  .bpm-input::-webkit-outer-spin-button,
+  .bpm-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  .bpm-input:hover,
+  .bpm-input:focus {
+    border-bottom-color: var(--accent);
+  }
+  .bpm-input.invalid {
+    border-bottom-color: #e55;
+    color: #e55;
+  }
+  .bpm-unit {
+    font-size: .8rem;
+    color: #888;
+    letter-spacing: .1em;
+  }
+  .bpm-label {
+    font-size: .75rem;
+    color: #888;
+    letter-spacing: .15em;
+    text-transform: uppercase;
+    margin-bottom: 18px;
+  }
+
+  .beat-lights {
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+    margin: 18px 0 22px;
+  }
+  .beat {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #2a2a2a;
+    transition: background .06s, box-shadow .06s, transform .06s;
+  }
+  .beat.on {
+    background: var(--accent);
+    box-shadow: 0 0 18px var(--accent);
+    transform: scale(1.25);
+  }
+  .beat.accent.on {
+    background: #fff;
+    box-shadow: 0 0 22px #fff;
+  }
+  .controls {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    text-align: left;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: .9rem;
+    color: #ccc;
+  }
+  .row label { flex: 1; }
+  input[type="range"] {
+    flex: 1.2;
+    accent-color: var(--accent);
+    height: 4px;
+  }
+  .value {
+    width: 48px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+    font-size: .85rem;
+  }
+  .toggles {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-top: 4px;
+    flex-wrap: wrap;
+  }
+  .toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #262626;
+    border: 1px solid #333;
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: .8rem;
+    color: #bbb;
+    cursor: pointer;
+    user-select: none;
+    transition: border-color .15s, color .15s, background .15s;
+  }
+  .toggle input { display: none; }
+  .toggle .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #555;
+    transition: background .15s, box-shadow .15s;
+  }
+  .toggle.active {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .toggle.active .dot {
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+  }
+  .toggle.disabled {
+    opacity: .45;
+    cursor: not-allowed;
+  }
+  .start {
+    margin-top: 18px;
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 12px;
+    background: var(--accent);
+    color: #111;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: .05em;
+    cursor: pointer;
+    transition: filter .15s, transform .05s;
+  }
+  .start:hover { filter: brightness(1.1); }
+  .start:active { transform: scale(.98); }
+  .start.playing {
+    background: #444;
+    color: #eee;
+  }
+  .hint {
+    margin-top: 14px;
+    font-size: .72rem;
+    color: #666;
+    line-height: 1.4;
+  }
+  .hint code {
+    color: #999;
+    background: #222;
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  .wake-status {
+    margin-top: 10px;
+    font-size: .72rem;
+    color: #888;
+    min-height: 1em;
+  }
+  .wake-status.ok { color: #6c6; }
+  .wake-status.err { color: #e66; }
+</style>
+</head>
+<body>
+<div class="metronome">
+  <h1>Reggae Metronome</h1>
+  <div class="subtitle">swung 16ths · one-drop feel</div>
+
+  <div class="bpm-wrap">
+    <input id="bpmInput" class="bpm-input" type="number" min="30" max="200" step="1" value="60" inputmode="numeric" aria-label="Tempo in beats per minute">
+    <span class="bpm-unit">BPM</span>
+  </div>
+  <div class="bpm-label">Tap the number to type · or drag the slider</div>
+
+  <div class="beat-lights" id="beats">
+    <div class="beat accent" data-i="0"></div>
+    <div class="beat" data-i="1"></div>
+    <div class="beat" data-i="2"></div>
+    <div class="beat" data-i="3"></div>
+  </div>
+
+  <div class="controls">
+    <div class="row">
+      <label for="bpmSlider">Tempo</label>
+      <input id="bpmSlider" type="range" min="30" max="200" value="60" step="1">
+      <span class="value" id="bpmVal">60</span>
+    </div>
+    <div class="row">
+      <label for="swing">Swing</label>
+      <input id="swing" type="range" min="0" max="100" value="58" step="1">
+      <span class="value" id="swingVal">58%</span>
+    </div>
+    <div class="row">
+      <label for="volume">Volume</label>
+      <input id="volume" type="range" min="0" max="100" value="70" step="1">
+      <span class="value" id="volVal">70%</span>
+    </div>
+  </div>
+
+  <div class="toggles">
+    <label class="toggle active" id="togHat"><input type="checkbox" checked><span class="dot"></span>High-hat</label>
+    <label class="toggle" id="togBub"><input type="checkbox"><span class="dot"></span>Bub (bass)</label>
+    <label class="toggle" id="togChick"><input type="checkbox"><span class="dot"></span>Chicka (guitar)</label>
+    <label class="toggle active" id="togWake"><input type="checkbox" checked><span class="dot"></span>Keep screen awake</label>
+  </div>
+
+  <button class="start" id="startBtn">Start</button>
+  <div class="wake-status" id="wakeStatus"></div>
+  <div class="hint">
+    Swing 0% = straight 16ths · 50% = traditional swing · 100% = extreme late off-beats.<br>
+    Try <code>58%</code> for a light reggae shuffle, <code>70%+</code> for heavy swing.
+  </div>
+</div>
+
+<script>
+(() => {
+  const MIN_BPM = 30, MAX_BPM = 200;
+
+  let bpm = 60;
+  let swing = 0.58;
+  let volume = 0.70;
+  let beatDur = 60 / bpm;
+
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  let masterGain = null;
+  let playing = false;
+  let timer = null;
+  const lookahead = 25;
+  const scheduleAhead = 0.12;
+
+  const bpmInput  = document.getElementById('bpmInput');
+  const bpmSlider = document.getElementById('bpmSlider');
+  const bpmVal    = document.getElementById('bpmVal');
+  const swingEl   = document.getElementById('swing');
+  const swingVal  = document.getElementById('swingVal');
+  const volEl     = document.getElementById('volume');
+  const volVal    = document.getElementById('volVal');
+  const startBtn  = document.getElementById('startBtn');
+  const beatEls   = [...document.querySelectorAll('.beat')];
+  const wakeStatus= document.getElementById('wakeStatus');
+
+  const toggles = {
+    hat:   document.getElementById('togHat'),
+    bub:   document.getElementById('togBub'),
+    chick: document.getElementById('togChick'),
+    wake:  document.getElementById('togWake'),
+  };
+  const enabled = { hat: true, bub: false, chick: false, wake: true };
+
+  Object.entries(toggles).forEach(([k, el]) => {
+    el.addEventListener('click', e => {
+      e.preventDefault();
+      if (el.classList.contains('disabled')) return;
+      enabled[k] = !enabled[k];
+      el.classList.toggle('active', enabled[k]);
+      el.querySelector('input').checked = enabled[k];
+      if (k === 'wake') {
+        if (enabled.wake) requestWakeLock();
+        else releaseWakeLock();
+      }
+    });
+  });
+
+  // ---- Screen Wake Lock ----
+  let wakeLock = null;
+  let wakeRequestPending = false;
+
+  function wakeSupported() {
+    return 'wakeLock' in navigator && typeof navigator.wakeLock.request === 'function';
+  }
+
+  async function requestWakeLock() {
+    if (!wakeSupported()) {
+      setWakeStatus('Screen wake lock not supported in this browser.', 'err');
+      toggles.wake.classList.add('disabled');
+      toggles.wake.classList.remove('active');
+      toggles.wake.querySelector('input').checked = false;
+      enabled.wake = false;
+      return;
+    }
+    if (!enabled.wake) return;
+    if (wakeLock !== null) return;
+    if (wakeRequestPending) return;
+    wakeRequestPending = true;
+    try {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => {
+        wakeLock = null;
+      });
+      setWakeStatus('Screen wake lock active.', 'ok');
+    } catch (err) {
+      wakeLock = null;
+      setWakeStatus('Could not acquire wake lock: ' + (err && err.message ? err.message : err), 'err');
+    } finally {
+      wakeRequestPending = false;
+    }
+  }
+
+  async function releaseWakeLock() {
+    if (wakeLock) {
+      try { await wakeLock.release(); } catch (e) {}
+      wakeLock = null;
+    }
+    setWakeStatus('Screen wake lock released.', '');
+  }
+
+  function setWakeStatus(msg, cls) {
+    wakeStatus.textContent = msg;
+    wakeStatus.className = 'wake-status' + (cls ? ' ' + cls : '');
+  }
+
+  // Re-acquire lock when the tab becomes visible again (browsers release
+  // wake locks automatically when the page is hidden).
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && enabled.wake && playing) {
+      requestWakeLock();
+    }
+  });
+
+  // ---- BPM sync ----
+  function clampBpm(v) {
+    v = Math.round(v);
+    if (!isFinite(v)) return null;
+    if (v < MIN_BPM) v = MIN_BPM;
+    if (v > MAX_BPM) v = MAX_BPM;
+    return v;
+  }
+
+  function setBpm(v, source) {
+    const c = clampBpm(v);
+    if (c === null) return;
+    bpm = c;
+    beatDur = 60 / bpm;
+    if (source !== 'input')  bpmInput.value  = bpm;
+    if (source !== 'slider') bpmSlider.value = bpm;
+    bpmVal.textContent = bpm;
+    bpmInput.classList.remove('invalid');
+  }
+
+  bpmSlider.addEventListener('input', () => {
+    setBpm(parseFloat(bpmSlider.value), 'slider');
+  });
+
+  bpmInput.addEventListener('input', () => {
+    const v = parseFloat(bpmInput.value);
+    const ok = isFinite(v) && v >= MIN_BPM && v <= MAX_BPM;
+    bpmInput.classList.toggle('invalid', !ok);
+    if (ok) {
+      bpm = Math.round(v);
+      beatDur = 60 / bpm;
+      bpmSlider.value = bpm;
+      bpmVal.textContent = bpm;
+    }
+  });
+
+  function commitInput() {
+    const v = parseFloat(bpmInput.value);
+    if (!isFinite(v)) {
+      bpmInput.value = bpm;
+      bpmInput.classList.remove('invalid');
+      return;
+    }
+    setBpm(v, 'input');
+  }
+  bpmInput.addEventListener('blur', commitInput);
+  bpmInput.addEventListener('change', commitInput);
+  bpmInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); bpmInput.blur(); }
+    if (e.key === 'ArrowUp')   { e.preventDefault(); setBpm(bpm + 1, 'input'); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); setBpm(bpm - 1, 'input'); }
+  });
+
+  swingEl.addEventListener('input', () => {
+    swing = parseFloat(swingEl.value) / 100;
+    swingVal.textContent = swingEl.value + '%';
+  });
+  volEl.addEventListener('input', () => {
+    volume = parseFloat(volEl.value) / 100;
+    volVal.textContent = volEl.value + '%';
+    if (masterGain) masterGain.gain.value = volume;
+  });
+
+  // ---- sound generators ----
+  function noiseBuffer() {
+    const len = audioCtx.sampleRate * 0.5;
+    const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    return buf;
+  }
+  const NOISE = noiseBuffer();
+
+  function playHat(time, accent) {
+    const src = audioCtx.createBufferSource();
+    src.buffer = NOISE;
+    const hp = audioCtx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = accent ? 7000 : 6000;
+    const g = audioCtx.createGain();
+    const peak = accent ? 0.35 : 0.16;
+    g.gain.setValueAtTime(0, time);
+    g.gain.linearRampToValueAtTime(peak, time + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + 0.055);
+    src.connect(hp).connect(g).connect(masterGain);
+    src.start(time);
+    src.stop(time + 0.07);
+  }
+
+  function playBub(time) {
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(110, time);
+    osc.frequency.exponentialRampToValueAtTime(55, time + 0.09);
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0, time);
+    g.gain.linearRampToValueAtTime(0.5, time + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + 0.16);
+    osc.connect(g).connect(masterGain);
+    osc.start(time);
+    osc.stop(time + 0.18);
+  }
+
+  function playChick(time) {
+    const src = audioCtx.createBufferSource();
+    src.buffer = NOISE;
+    const bp = audioCtx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1800;
+    bp.Q.value = 1.2;
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0, time);
+    g.gain.linearRampToValueAtTime(0.22, time + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + 0.04);
+    src.connect(bp).connect(g).connect(masterGain);
+    src.start(time);
+    src.stop(time + 0.06);
+  }
+
+  function playClick(time, accent) {
+    const osc = audioCtx.createOscillator();
+    osc.type = 'square';
+    osc.frequency.value = accent ? 1000 : 700;
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0, time);
+    g.gain.linearRampToValueAtTime(accent ? 0.28 : 0.18, time + 0.001);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + 0.03);
+    osc.connect(g).connect(masterGain);
+    osc.start(time);
+    osc.stop(time + 0.04);
+  }
+
+  // ---- swing timing ----
+  function swungOffset16th(i) {
+    if (i === 0) return 0;
+    if (i === 2) return 0.5;
+    const delay = swing * 0.25;
+    return i === 1 ? 0.25 + delay : 0.75 + delay;
+  }
+
+  function scheduleNote(beatIndex, sixteenthIndex, time) {
+    if (enabled.hat) playHat(time, sixteenthIndex === 0);
+    if (enabled.bub) {
+      if (beatIndex === 2 && sixteenthIndex === 0) playBub(time);
+      if (beatIndex === 0 && sixteenthIndex === 2) playBub(time);
+    }
+    if (enabled.chick && sixteenthIndex === 2) playChick(time);
+    if (sixteenthIndex === 0) {
+      playClick(time, beatIndex === 0);
+      flashBeat(beatIndex);
+    }
+  }
+
+  function flashBeat(i) {
+    const el = beatEls[i];
+    el.classList.add('on');
+    setTimeout(() => el.classList.remove('on'), 90);
+  }
+
+  // ---- scheduler ----
+  let beatStartTime = 0;
+  let beatCounter = 0;
+  let sixCounter = 0;
+
+  function scheduler() {
+    if (beatStartTime < audioCtx.currentTime - 0.2) {
+      beatStartTime = audioCtx.currentTime + 0.05;
+    }
+    while (beatStartTime < audioCtx.currentTime + scheduleAhead) {
+      const beat = beatCounter % 4;
+      const six  = sixCounter;
+      const t = beatStartTime + swungOffset16th(six) * beatDur;
+      scheduleNote(beat, six, t);
+
+      sixCounter++;
+      if (sixCounter === 4) {
+        sixCounter = 0;
+        beatCounter++;
+        beatStartTime += beatDur;
+      }
+    }
+  }
+
+  function start() {
+    if (playing) return;
+    audioCtx.resume();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = volume;
+    masterGain.connect(audioCtx.destination);
+
+    beatStartTime = audioCtx.currentTime + 0.1;
+    beatCounter = 0;
+    sixCounter = 0;
+    playing = true;
+    startBtn.textContent = 'Stop';
+    startBtn.classList.add('playing');
+    timer = setInterval(scheduler, lookahead);
+    scheduler();
+
+    if (enabled.wake) requestWakeLock();
+  }
+
+  function stop() {
+    playing = false;
+    clearInterval(timer);
+    timer = null;
+    startBtn.textContent = 'Start';
+    startBtn.classList.remove('playing');
+    if (masterGain) {
+      masterGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.02);
+      const g = masterGain;
+      masterGain = null;
+      setTimeout(() => g.disconnect(), 120);
+    }
+    releaseWakeLock();
+  }
+
+  startBtn.addEventListener('click', () => playing ? stop() : start());
+  window.addEventListener('pointerdown', () => audioCtx.resume(), { once: true });
+
+  // Init wake lock UI
+  if (!wakeSupported()) {
+    toggles.wake.classList.add('disabled');
+    toggles.wake.classList.remove('active');
+    toggles.wake.querySelector('input').checked = false;
+    enabled.wake = false;
+    setWakeStatus('Screen wake lock not supported in this browser.', 'err');
+  }
+})();
+</script>
+</body>
+</html>
